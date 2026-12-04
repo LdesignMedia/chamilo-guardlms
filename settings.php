@@ -42,6 +42,7 @@ $state = $connector->store->read();
 <h1>GuardLMS for Chamilo</h1><p><?= guardlms_escape($labels['intro']) ?></p>
 <?php if ($notice): ?><p role="status"><?= guardlms_escape($notice) ?></p><?php endif ?>
 <dl><dt><?= guardlms_escape($labels['site']) ?></dt><dd><?= guardlms_escape($connector->adapter->site()) ?></dd><dt><?= guardlms_escape($labels['status']) ?></dt><dd><?= guardlms_escape(empty($state['token']) ? $labels['disconnected'] : (!empty($state['last_error']) ? $state['last_error'] : $labels['connected'])) ?></dd><dt><?= guardlms_escape($labels['last']) ?></dt><dd><?= empty($state['last_accepted']) ? '—' : guardlms_escape(gmdate('Y-m-d H:i:s', $state['last_accepted']).' UTC') ?></dd></dl>
+<?php if (!empty($state['token']) && !empty($state['sdk_refresh_failed'])): ?><p role="status"><?= guardlms_escape($labels['sdk_refresh_failed']) ?></p><?php endif ?>
 <form method="post"><input type="hidden" name="csrf" value="<?= guardlms_escape($_SESSION['guardlms_csrf']) ?>">
 <button name="action" value="connect"><?= guardlms_escape(empty($state['token']) ? $labels['connect'] : $labels['reconnect']) ?></button>
 <?php if (!empty($state['token'])): ?><button name="action" value="push"><?= guardlms_escape($labels['push']) ?></button><button name="action" value="disconnect"><?= guardlms_escape($labels['disconnect']) ?></button><a href="<?= guardlms_escape(\GuardLMS\Chamilo\Http::base().'/websites/'.(int) $state['website_id']) ?>"><?= guardlms_escape($labels['dashboard']) ?></a><?php endif ?>

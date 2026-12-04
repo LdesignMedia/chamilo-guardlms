@@ -41,6 +41,10 @@ Use `/path/to/chamilo/plugin/guardlms/cli/report.php` on 1.11. The hourly invoca
 
 ## Optional monitoring
 
+The hourly cron command also checks whether SDK configuration needs refreshing,
+even when inventory is already current. A failed SDK refresh is retried on the
+next scheduled run and shows a separate warning in the administrator page.
+
 Each feature defaults to **off** and can be enabled independently in the administrator page. Monitoring also requires a connected site, active GuardLMS monitoring/subscription and an allowed domain. Page analytics requires an eligible plan. CLI reports omit web-runtime debug and session-cookie observations because their ini values can differ from the web service; use a manual web report for those observations. The SDK owns browser consent/privacy controls and sampling; this connector does not inject user or course identifiers.
 
 For server errors, configure a trusted per-vhost canonical URL and PHP prepend file:
