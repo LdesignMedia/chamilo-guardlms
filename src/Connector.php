@@ -4,6 +4,9 @@ namespace GuardLMS\Chamilo;
 
 final class Connector
 {
+    private const DAILY_INTERVAL_SECONDS = 86400;
+    private const SDK_RETRY_SECONDS = 300;
+
     public $adapter;
     public $store;
 
@@ -26,7 +29,21 @@ final class Connector
             if (empty($state['token'])) {
                 return ['skipped' => 'disconnected'];
             }
-            if ($dueOnly && ($state['last_accepted'] ?? 0) > time() - 86400) {
+            try {
+                return $this->pushInventory($state, $dueOnly);
+            } finally {
+                $this->refreshSdkIfDue($state, $dueOnly);
+            }
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    private function pushInventory(array $state, $dueOnly)
+    {
+        try {
+            if ($dueOnly && ($state['last_accepted'] ?? 0) > time() - self::DAILY_INTERVAL_SECONDS) {
                 return ['skipped' => 'not_due'];
             }
             $payload = $this->adapter->inventory(!empty($state['config_enabled']));
@@ -41,44 +58,67 @@ final class Connector
                 }
                 return $current;
             });
-            try {
-                $this->refreshSdk();
-            } catch (\Throwable $e) { /* Inventory is already accepted. Retry SDK configuration at the next cron. */
-            }
             return $result;
         } catch (\Throwable $e) {
-            $this->store->update(static function ($state) use ($e) {
-                $state['last_error'] = $e->getMessage();
-                return $state;
+            $this->store->update(static function ($current) use ($state, $e) {
+                if (($current['token'] ?? null) === $state['token']) {
+                    $current['last_error'] = $e->getMessage();
+                }
+                return $current;
             });
             throw $e;
-        } finally {
-            flock($lock, LOCK_UN);
-            fclose($lock);
         }
     }
 
-    public function refreshSdk($action = 'fetch')
+    private function refreshSdkIfDue(array $state, $dueOnly)
     {
-        $state = $this->store->read();
+        if ($dueOnly && ($state['sdk_next_attempt'] ?? 0) > time()) {
+            return;
+        }
+        try {
+            $this->refreshSdk('fetch', $state);
+        } catch (\Throwable $e) {
+            $this->store->update(static function ($current) use ($state) {
+                if (($current['token'] ?? null) === $state['token']) {
+                    $current['sdk_refresh_failed'] = true;
+                    $current['sdk_next_attempt'] = time() + self::SDK_RETRY_SECONDS;
+                }
+                return $current;
+            });
+        }
+    }
+
+    public function refreshSdk($action = 'fetch', ?array $state = null)
+    {
+        $state = $state ?? $this->store->read();
         if (empty($state['token'])) {
             return;
         }
-        $result = Http::post('/api/integrations/sdk-key', ['siteurl' => $this->adapter->site(), 'platform' => 'chamilo', 'action' => $action], $state['token']);
-        $sdk = $result['data'];
+        $sdk = $this->requestSdk($state['token'], $action);
         if ($action === 'fetch' && empty($sdk['key']) && (empty($state['sdk']['key']) || ($state['sdk']['key_prefix'] ?? null) !== ($sdk['key_prefix'] ?? null)) && ($sdk['key_status'] ?? '') === 'exists') {
-            $sdk = Http::post('/api/integrations/sdk-key', ['siteurl' => $this->adapter->site(), 'platform' => 'chamilo', 'action' => 'rotate'], $state['token'])['data'];
+            $sdk = $this->requestSdk($state['token'], 'rotate');
         }
         $this->store->update(static function ($current) use ($sdk, $state) {
             if (($current['token'] ?? null) !== $state['token']) {
                 return $current;
             }
+            $current['sdk_refresh_failed'] = false;
+            $current['sdk_next_attempt'] = time() + self::DAILY_INTERVAL_SECONDS;
             if (empty($sdk['key']) && !empty($current['sdk']['key']) && ($sdk['key_status'] ?? '') !== 'revoked') {
                 $sdk['key'] = $current['sdk']['key'];
             }
             $current['sdk'] = $sdk;
             return $current;
         });
+    }
+
+    private function requestSdk(string $token, string $action): array
+    {
+        $result = Http::post('/api/integrations/sdk-key', ['siteurl' => $this->adapter->site(), 'platform' => 'chamilo', 'action' => $action], $token);
+        if (!is_array($result['data'] ?? null)) {
+            throw new \RuntimeException('GuardLMS returned an unexpected SDK configuration.');
+        }
+        return $result['data'];
     }
 
     public function begin()
@@ -115,7 +155,7 @@ final class Connector
             $current['sdk'] = $sdk;
             $current['verification_token'] = $data['verification_token'] ?? '';
             $current['website_id'] = $data['website_id'];
-            unset($current['last_error']);
+            unset($current['last_error'], $current['sdk_refresh_failed'], $current['sdk_next_attempt']);
             return $current;
         });
         return $this->push();
