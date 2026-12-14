@@ -66,6 +66,14 @@ namespace {
     $state = $c->store->read();
     verify($state['last_accepted'] === 100 && isset($state['last_error']), 'ignored snapshot preserves the successful reporting time');
     verify(count($GLOBALS['fixture_requests']) === 1, 'ignored snapshot leaves the SDK schedule intact');
+    $GLOBALS['fixture_response'] = ['data' => []];
+    try {
+        $c->push(true);
+        throw new RuntimeException('Missing status treated as accepted');
+    } catch (RuntimeException $error) {
+        verify(strpos($error->getMessage(), 'receipt') !== false && $c->store->read()['last_accepted'] === 100,
+            'incomplete receipt preserves the successful reporting time');
+    }
     $GLOBALS['fixture_status'] = 401;
     $GLOBALS['fixture_response'] = ['message' => 'Rejected'];
     try {

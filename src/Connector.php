@@ -48,7 +48,11 @@ final class Connector
             }
             $payload = $this->adapter->inventory(!empty($state['config_enabled']));
             $result = Http::post('/api/externalpush/chamilo', $payload, $state['token']);
-            if (!empty($result['data']['stale'])) {
+            $stale = $result['data']['stale'] ?? null;
+            if (!is_bool($stale)) {
+                throw new \RuntimeException('GuardLMS did not return a valid inventory receipt. Retry the push.');
+            }
+            if ($stale) {
                 throw new \RuntimeException('GuardLMS ignored an older inventory snapshot. Check the system clock and retry.');
             }
             $this->store->update(static function ($current) use ($state) {
