@@ -6,7 +6,7 @@ class GuardlmsPlugin extends Plugin
 {
     protected function __construct()
     {
-        parent::__construct('0.1.0', 'Ldesign Media', []);
+        parent::__construct('0.1.1', 'Ldesign Media', []);
     }
     public static function create(): self
     {
@@ -18,7 +18,7 @@ class GuardlmsPlugin extends Plugin
         // Inventory collection must not instantiate an administrator settings form in CLI.
         return [
             'obj' => $this, 'title' => 'GuardLMS', 'comment' => 'Inventory, security checks and optional monitoring.',
-            'version' => '0.1.0', 'author' => 'Ldesign Media', 'plugin_class' => static::class,
+            'version' => '0.1.1', 'author' => 'Ldesign Media', 'plugin_class' => static::class,
             'supports_regions' => true, 'is_course_plugin' => false, 'is_admin_plugin' => false, 'is_mail_plugin' => false,
         ];
     }

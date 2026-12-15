@@ -89,7 +89,7 @@ final class Monitor
             $message = $type === 'sql' ? 'Database operation failed; SQL statement and parameters withheld.' : 'PHP runtime error; diagnostic message withheld to protect application data.';
             $event = ['type' => $type, 'message' => $message, 'errorClass' => $class, 'handled' => false,
                 'sourceFile' => basename($file), 'lineNumber' => (int) $line, 'pageUrl' => $connector->adapter->site().'/',
-                'timestamp' => gmdate('c'), 'severity' => 'high', 'appVersion' => 'chamilo/guardlms-0.1.0'];
+                'timestamp' => gmdate('c'), 'severity' => 'high', 'appVersion' => 'chamilo/guardlms-0.1.1'];
             if (is_string($stack) && $stack !== '') {
                 $event['stackTrace'] = substr($stack, 0, 4000);
             }
